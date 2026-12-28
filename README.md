@@ -59,8 +59,8 @@ Automation_Detect_Defect_Spoon/
 │   ├── camera.py           # Thread-safe CameraManager (USB/Laptop & IP Webcam)
 │   └── detector.py         # SpoonDefectDetector (Two-Stage YOLO26, CLAHE, stats & CSV export)
 ├── models/
-│   ├── best.pt             # Custom-trained binary spoon defect model (ignored in Git)
-│   └── yolo26n.pt          # COCO Gatekeeper model (ignored in Git)
+│   ├── best.pt             # Custom-trained binary spoon defect model
+│   └── yolo26n.pt          # COCO Gatekeeper model
 └── templates/
     └── index.html          # Real-time QC monitoring dashboard (HTML5 + Tailwind CSS + JS)
 ```
@@ -79,12 +79,21 @@ Automation_Detect_Defect_Spoon/
 
 ### 1. Prerequisites
 
-- Python **3.10+**
-- Trained model weights placed inside the `models/` directory (excluded from Git via `.gitignore`):
-  - `models/best.pt` — custom binary OK/NG defect detection model
-  - `models/yolo26n.pt` — COCO Gatekeeper model
+- Python **3.10+** and `pip`
+- Pre-trained weights are included in `models/` (`best.pt` and `yolo26n.pt`)
+- Note: `venv/` is excluded from the repository, so you need to create a local virtual environment and install the required libraries below.
 
-### 2. Installation
+### 2. Required Python Libraries
+
+| Library | Version | Purpose |
+| :--- | :--- | :--- |
+| `ultralytics` | `>=8.3.0` | YOLO26 inference engine (COCO Gatekeeper & OK/NG classifier) |
+| `flask` | `3.0.3` | Web server, dashboard routing, MJPEG streaming, and REST API |
+| `opencv-python` | `4.10.0.84` | Webcam / IP Webcam capture, CLAHE preprocessing, and JPEG encoding |
+| `numpy` | `1.26.4` | Image matrix and numerical operations |
+| `werkzeug` | `3.0.3` | WSGI utilities required by Flask |
+
+### 3. Installation
 
 ```bash
 git clone https://github.com/HanTechs/Automation_Defect_Detection_Spoon.git
@@ -94,14 +103,22 @@ cd Automation_Defect_Detection_Spoon
 python -m venv venv
 # Windows (PowerShell)
 .\venv\Scripts\Activate.ps1
+# Windows (CMD)
+# venv\Scripts\activate.bat
 # Linux / macOS
 # source venv/bin/activate
 
-# Install dependencies
+# Install all required libraries from requirements.txt
 pip install -r requirements.txt
 ```
 
-### 3. Running the Application
+Or install the libraries manually:
+
+```bash
+pip install ultralytics>=8.3.0 flask==3.0.3 opencv-python==4.10.0.84 numpy==1.26.4 werkzeug==3.0.3
+```
+
+### 4. Running the Application
 
 ```bash
 python app.py
