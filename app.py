@@ -6,9 +6,11 @@ Pengembang: Muhammad Farhan (Backend & AI) & M. Khairil Candra (Frontend & Testi
 Fitur:
 - Routing Dashboard Web Kiosk Mode (HTML5 + Tailwind CSS)
 - Endpoint Streaming Video MJPEG Real-Time (/video_feed)
+- REST API Statistik Inspeksi Real-Time (/api/stats)
 - REST API Manajemen Sumber Kamera & Auto-Switch (/api/cameras, /api/camera_status, /api/set_camera)
 """
 
+import os
 import signal
 import sys
 import time
@@ -17,14 +19,27 @@ import cv2
 from flask import Flask, Response, jsonify, render_template, request
 
 from core.camera import CameraManager
+from core.detector import SpoonDefectDetector
 
+MODEL_DEFECT_PATH = os.path.join("models", "best.pt")
+MODEL_COCO_PATH = os.path.join("models", "yolo26n.pt")
 JPEG_QUALITY = 80
 
 app = Flask(__name__)
 
-# Inisialisasi Modul Kamera (Default: Kamera Laptop di Indeks 0)
+# Inisialisasi Modul Kamera dan Detektor AI (Default: Kamera Laptop di Indeks 0)
 print("[System] Menginisialisasi CameraManager...")
 camera_manager = CameraManager(default_source=0)
+
+print("[System] Menginisialisasi SpoonDefectDetector (Two-Stage AI + Stainless Steel Optimization)...")
+defect_detector = SpoonDefectDetector(
+    model_path=MODEL_DEFECT_PATH,
+    coco_model_path=MODEL_COCO_PATH,
+    conf_thresh=0.40,
+    coco_conf=0.20,
+    two_stage=True,
+    stainless_mode=True,
+)
 
 
 def _camera_action_response(success: bool, message: str):
@@ -43,14 +58,16 @@ def _camera_action_response(success: bool, message: str):
 def generate_mjpeg_frames():
     """
     Generator streaming video real-time berformat MJPEG.
-    Mengambil frame dari kamera dan melakukan encoding ke format JPEG.
+    Mengambil frame dari kamera, melakukan inferensi Two-Stage YOLO,
+    dan melakukan encoding ke format JPEG.
     """
     encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
 
     while True:
         try:
             raw_frame = camera_manager.get_raw_frame()
-            success, buffer = cv2.imencode(".jpg", raw_frame, encode_params)
+            annotated_frame = defect_detector.process_frame(raw_frame)
+            success, buffer = cv2.imencode(".jpg", annotated_frame, encode_params)
 
             if not success:
                 time.sleep(0.01)
@@ -78,11 +95,20 @@ def index():
 # -------------------------------------------------------------
 @app.route("/video_feed")
 def video_feed():
-    """Endpoint aliran video streaming MJPEG real-time."""
+    """Endpoint aliran video streaming MJPEG dengan anotasi bounding box real-time."""
     return Response(
         generate_mjpeg_frames(),
         mimetype="multipart/x-mixed-replace; boundary=frame",
     )
+
+
+# -------------------------------------------------------------
+# REST API STATISTIK INSPEKSI (FR-06, FR-08, FR-09)
+# -------------------------------------------------------------
+@app.route("/api/stats", methods=["GET"])
+def get_stats():
+    """Mengembalikan metrik statistik inspeksi, status kualifikasi, dan riwayat log terbaru."""
+    return jsonify(defect_detector.get_stats())
 
 
 # -------------------------------------------------------------
@@ -125,6 +151,27 @@ def set_ip_webcam():
     camera_manager.set_ip_webcam_url(ip_url)
     success, message = camera_manager.switch_camera("ipwebcam")
     return _camera_action_response(success, message)
+
+
+@app.route("/api/set_detector_config", methods=["POST"])
+def set_detector_config():
+    """Mengatur konfigurasi sensitivitas detektor AI, mode Two-Stage, dan mode Stainless Steel."""
+    data = request.get_json(silent=True) or {}
+    if "conf_thresh" in data:
+        defect_detector.set_confidence(float(data["conf_thresh"]))
+    if "two_stage" in data:
+        defect_detector.set_two_stage(bool(data["two_stage"]))
+    if "stainless_mode" in data:
+        defect_detector.set_stainless_mode(bool(data["stainless_mode"]))
+
+    return jsonify(
+        {
+            "status": "success",
+            "conf_thresh": defect_detector.conf_thresh,
+            "two_stage": defect_detector.two_stage,
+            "stainless_mode": defect_detector.stainless_mode,
+        }
+    )
 
 
 @app.route("/api/set_auto_switch", methods=["POST"])
