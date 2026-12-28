@@ -9,12 +9,14 @@ Fitur:
 - REST API Statistik Inspeksi Real-Time (/api/stats)
 - REST API Manajemen Sumber Kamera & Auto-Switch (/api/cameras, /api/camera_status, /api/set_camera)
 - REST API Reset Akumulasi Statistik Batch (/api/reset)
+- REST API Ekspor Riwayat Log Inspeksi ke Berkas CSV (/api/export_csv)
 """
 
 import os
 import signal
 import sys
 import time
+from datetime import datetime
 
 import cv2
 from flask import Flask, Response, jsonify, render_template, request
@@ -201,6 +203,25 @@ def reset_statistics():
     )
 
 
+# -------------------------------------------------------------
+# REST API EKSPOR LOG RIWAYAT INSPEKSI KE CSV (US-05)
+# -------------------------------------------------------------
+@app.route("/api/export_csv", methods=["GET"])
+def export_csv():
+    """Mengunduh berkas CSV berisi rekaman seluruh riwayat deteksi inspeksi."""
+    csv_content = defect_detector.export_csv_string()
+    filename = f"log_inspeksi_sendok_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+
+    return Response(
+        csv_content,
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}",
+            "Cache-Control": "no-cache",
+        },
+    )
+
+
 def graceful_exit(sig, frame):
     """Menutup resource kamera dan server secara bersih saat menerima sinyal shutdown."""
     print("\n[System] Menerima sinyal penghentian. Melepaskan resource kamera...")
@@ -214,4 +235,5 @@ signal.signal(signal.SIGTERM, graceful_exit)
 
 if __name__ == "__main__":
     print("[System] Menjalankan Server Flask QC Sendok pada http://localhost:5000")
+    # Menjalankan Flask dengan threaded=True untuk konkurensi streaming & API
     app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
