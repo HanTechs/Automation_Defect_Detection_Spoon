@@ -6,9 +6,8 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Model Weights (di-ignore di Git sesuai Conteks.md)
-models/*.pt
-!models/.gitkeep
+# Model Weights (di-track di Git untuk deployment)
+!models/*.pt
 
 # IDE & OS
 .vscode/
