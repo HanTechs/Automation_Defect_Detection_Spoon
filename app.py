@@ -8,6 +8,7 @@ Fitur:
 - Endpoint Streaming Video MJPEG Real-Time (/video_feed)
 - REST API Statistik Inspeksi Real-Time (/api/stats)
 - REST API Manajemen Sumber Kamera & Auto-Switch (/api/cameras, /api/camera_status, /api/set_camera)
+- REST API Reset Akumulasi Statistik Batch (/api/reset)
 """
 
 import os
@@ -181,6 +182,21 @@ def set_auto_switch():
         {
             "status": "success",
             "message": "Mode pemilihan kamera manual aktif.",
+        }
+    )
+
+
+# -------------------------------------------------------------
+# REST API RESET COUNTER STATISTIK (FR-07)
+# -------------------------------------------------------------
+@app.route("/api/reset", methods=["POST"])
+def reset_statistics():
+    """Mereset akumulasi total inspeksi, OK, NG, dan riwayat batch produksi."""
+    defect_detector.reset_stats()
+    return jsonify(
+        {
+            "status": "success",
+            "message": "Akumulasi statistik berhasil direset.",
         }
     )
 

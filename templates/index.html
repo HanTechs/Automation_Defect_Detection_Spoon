@@ -266,6 +266,15 @@
               </div>
             </div>
           </div>
+
+          <!-- TOMBOL ACTION RESET COUNTER (FR-07) -->
+          <button
+            onclick="openModal()"
+            class="w-full bg-slate-700 hover:bg-red-600 text-white font-bold font-heading py-2.5 px-4 rounded-xl border border-slate-600 hover:border-red-500 transition-all duration-200 shadow-md flex items-center justify-center space-x-2 group text-sm"
+          >
+            <i class="fa-solid fa-rotate-left group-hover:rotate-180 transition-transform duration-300"></i>
+            <span>Reset Counter Statistik</span>
+          </button>
         </div>
       </div>
 
@@ -300,10 +309,34 @@
       </div>
     </main>
 
+    <!-- SECTION LAYAR 2: POP-UP MODAL KONFIRMASI RESET COUNTER (FR-07) -->
+    <div id="resetModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50 transition-opacity duration-300">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl transform scale-95 transition-transform duration-300">
+        <div class="text-center space-y-3">
+          <div class="w-14 h-14 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto text-amber-400 text-2xl">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+
+          <h3 class="text-lg font-bold font-heading text-white">Konfirmasi Reset Counter</h3>
+
+          <p class="text-sm text-slate-200 leading-relaxed font-sans">Apakah Anda yakin ingin mereset seluruh akumulasi statistik (<strong class="text-white">Total, OK, dan NG</strong>) untuk batch produksi ini?</p>
+          <p class="text-xs text-amber-300/90 italic font-sans">*Tindakan ini tidak dapat dibatalkan.</p>
+        </div>
+
+        <!-- MODAL BUTTONS -->
+        <div class="mt-6 flex space-x-3">
+          <button onclick="closeModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold font-heading py-2.5 px-4 rounded-xl transition-colors">Batal</button>
+          <button onclick="confirmReset()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold font-heading py-2.5 px-4 rounded-xl transition-colors shadow-lg shadow-red-600/30">Ya, Reset Data</button>
+        </div>
+      </div>
+    </div>
+
     <!-- JAVASCRIPT UNTUK INTERAKSI TEMPLATE -->
     <script>
       const POLL_INTERVAL_MS = 1000;
       const TOAST_DURATION_MS = 6000;
+      const EMPTY_HISTORY_ROW =
+        '<tr class="hover:bg-slate-750/50 bg-slate-800/20"><td colspan="4" class="px-4 py-6 text-center text-slate-400 font-sans">Belum ada data deteksi yang tercatat.</td></tr>';
 
       let isTwoStageActive = true;
       let isStainlessActive = true;
@@ -354,6 +387,22 @@
       }
       setInterval(updateClock, POLL_INTERVAL_MS);
       updateClock();
+
+      // Modal Handlers (Layar 2 Toggle)
+      function toggleResetModal(show) {
+        const modal = document.getElementById("resetModal");
+        if (!modal) return;
+        modal.classList.toggle("hidden", !show);
+        modal.classList.toggle("flex", show);
+      }
+
+      function openModal() {
+        toggleResetModal(true);
+      }
+
+      function closeModal() {
+        toggleResetModal(false);
+      }
 
       // Toggle Two-Stage Smart Hybrid AI vs Direct best.pt
       function toggleTwoStage() {
@@ -681,6 +730,23 @@
           .then((status) => updateCameraBadge(status.is_connected, status.status_message))
           .catch(() => {});
       }, POLL_INTERVAL_MS);
+
+      // Fungsi Reset Backend (FR-07)
+      function confirmReset() {
+        postJson("/api/reset")
+          .then(() => {
+            document.getElementById("stat-total").innerText = 0;
+            document.getElementById("stat-ok").innerText = 0;
+            document.getElementById("stat-ng").innerText = 0;
+            const tbody = document.getElementById("log-table-body");
+            if (tbody) tbody.innerHTML = EMPTY_HISTORY_ROW;
+            closeModal();
+          })
+          .catch(() => {
+            alert("Gagal mereset data server!");
+            closeModal();
+          });
+      }
 
       // Inisialisasi daftar kamera saat pertama kali dimuat
       document.addEventListener("DOMContentLoaded", () => {
